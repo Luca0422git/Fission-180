@@ -191,7 +191,9 @@ def b_symbols():
             and all(v.split(";")[1:1 + len(families)] == families for v in state["environment"].values()), state["environment"])
     chars = sorted(android_fonts_core.ui_characters(os.path.dirname(fission180.ROOT)), key=ord)
     font = QtWidgets.QApplication.font()
-    boxes = [c for c in chars if _box(c, font)]
+    # (the letters of whole languages are the device's: Android has the fonts, this computer may not;
+    # android_fonts_check.sh looks at them with Android's own)
+    boxes = [c for c in chars if not android_fonts_core.device_draws(c) and _box(c, font)]
     h.check("B every character Fission shows gets a glyph (%d, the keys' ⌫ and the ribbon's ▾ too)" % len(chars),
             len(chars) > 40 and not boxes, " ".join(android_fonts_core.describe(c) for c in boxes))
 

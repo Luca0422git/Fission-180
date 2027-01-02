@@ -1904,3 +1904,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A tool that got better fails the tests that wrote down what it could not do.** Shell makes walls it refused before, and `shell_rounded_box` and `limits_review` still waited for
   the refusals (2027-01-01). Before such a push play every scenario that opens the tool (`grep -l` for its ribbon name), not only those named after it; then prove that the
   new result is right by separate maths before the number in the test is changed.
+- **The headset's and the phone's checks are not in `run_tests.sh`.** (2027-01-02) Everything of `run_tests.sh` was green here for beta 9, and the tests on GitHub were
+  red after eight minutes: `flat_mode_check.sh` wanted a glyph for the letters of the new languages, which are Android's own (`android_fonts_core.device_draws`).
+  Before a release's first push run `tools/fission180/android/quest_mode_check.sh` and `flat_mode_check.sh` too: a few minutes.
