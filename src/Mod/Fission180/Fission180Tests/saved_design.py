@@ -42,6 +42,8 @@ _DEPS = re.compile(r'[ \t]*<ObjectDeps [^>/]*(?:/>|>.*?</ObjectDeps>)\n', re.S)
 _OBJECTS = (_DEPS, re.compile(r"[ \t]*<Object type=[^>]*/>\n"), re.compile(r"[ \t]*<Object name=.*?</Object>\n", re.S))
 _STATUS = re.compile(r' status="(\d+)"')  # (its first bit: not worked out again yet)
 _PASSING = re.compile(r' Touched="1"| treeRank="-?\d+"| expanded="\d"')
+# (which folders stood open in FreeCAD's tree: two runs in one language differ when the computer is busy)
+_OPEN = re.compile(r'[ \t]*<Expand +count="\d+">.*?\n    </Expand>\n', re.S)
 
 
 def _in_order(text, block):
@@ -84,7 +86,7 @@ def parts(path):
             data = data.encode("utf-8") if isinstance(data, str) else data
             return hit.group() if data is None else 'file="%s"' % hashlib.md5(data).hexdigest()
 
-        found["GuiDocument.xml"] = _in_order(re.sub(r'file="([^"]*)"', inside, found["GuiDocument.xml"]), _VIEW)
+        found["GuiDocument.xml"] = _in_order(re.sub(r'file="([^"]*)"', inside, _OPEN.sub("", found["GuiDocument.xml"], 1)), _VIEW)
         for block in _OBJECTS:
             found["Document.xml"] = _in_order(found["Document.xml"], block)
     return found
